@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Controle Financeiro</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+        body { font-family: 'DM Sans', sans-serif; }
+        .tab-active { border-bottom: 2px solid #8B6914; color: #8B6914; }
+        .tab-inactive { border-bottom: 2px solid transparent; color: #7a7060; }
+    </style>
+ </head>
+ <body class="min-h-screen" style="background: rgb(245, 240, 230);">
+  <header class="p-3 border-b border-[#d4c5a9]">
+   <div class="max-w-xl mx-auto flex items-center justify-between">
+    <h1 class="font-bold" style="color: rgb(61, 50, 37); font-size: 18px;">Controle Financeiro</h1>
+    <span id="current-month" class="text-xs text-[#7a7060] font-medium"></span>
+   </div>
+  </header>
+  <main class="max-w-xl mx-auto p-3">
+   <div class="grid grid-cols-3 gap-2 mb-4">
+    <div class="rounded-lg p-2 text-center text-xs" style="background: rgb(234, 242, 236);">
+     <p class="uppercase tracking-wide" style="color: rgb(74, 124, 89); font-weight: 600;">Entradas</p>
+     <p id="total-entrada" class="font-bold text-[#4a7c59]">R$ 0</p>
+    </div>
+    <div class="rounded-lg p-2 text-center text-xs" style="background: rgb(248, 236, 234);">
+     <p class="uppercase tracking-wide" style="color: rgb(160, 64, 48); font-weight: 600;">Saídas</p>
+     <p id="total-saida" class="font-bold text-[#a04030]">R$ 0</p>
+    </div>
+    <div class="rounded-lg p-2 text-center text-xs" style="background: rgb(247, 241, 224);">
+     <p class="uppercase tracking-wide" style="color: rgb(92, 74, 30); font-weight: 600;">Saldo</p>
+     <p id="total-saldo" class="font-bold text-[#5c4a1e]">R$ 0</p>
+    </div>
+   </div>
+   <nav class="flex gap-3 mb-4 border-b border-[#d4c5a9]">
+     <button onclick="switchTab('transacoes')" id="tab-transacoes" class="tab-active pb-1 px-1 text-xs font-medium">Transações</button> 
+     <button onclick="switchTab('extrato')" id="tab-extrato" class="tab-inactive pb-1 px-1 text-xs font-medium">Extrato</button> 
+     <button onclick="switchTab('limites')" id="tab-limites" class="tab-inactive pb-1 px-1 text-xs font-medium">Limites</button>
+   </nav>
+   
+   <section id="section-transacoes">
+    <form id="add-form" class="rounded-lg p-3 mb-3 border border-[#d4c5a9] bg-[#faf6ee]">
+     <div class="grid grid-cols-2 gap-2 mb-2">
+      <div><label class="text-xs font-medium text-[#5c4a1e]">Tipo</label> <select id="tx-type" class="w-full mt-1 p-1.5 rounded border border-[#d4c5a9] bg-white text-xs"> <option value="entrada">Entrada</option> <option value="saida">Saída</option> </select></div>
+      <div><label class="text-xs font-medium text-[#5c4a1e]">Categoria</label> <select id="tx-category" class="w-full mt-1 p-1.5 rounded border border-[#d4c5a9] bg-white text-xs"> <option value="salario">Salário</option> <option value="comida">Comida</option> <option value="contas">Contas</option> <option value="lazer">Lazer</option> <option value="shopping">Shopping</option> <option value="jogos">Jogos</option> <option value="hobbies">Hobbies</option> <option value="outros">Outros</option> </select></div>
+     </div>
+     <div class="grid grid-cols-2 gap-2 mb-2">
+      <div><label class="text-xs font-medium text-[#5c4a1e]">Valor (R$)</label> <input id="tx-amount" type="number" step="0.01" min="0" placeholder="0,00" class="w-full mt-1 p-1.5 rounded border border-[#d4c5a9] bg-white text-xs"></div>
+      <div><label class="text-xs font-medium text-[#5c4a1e]">Descrição</label> <input id="tx-desc" type="text" placeholder="Ex: Mercado" class="w-full mt-1 p-1.5 rounded border border-[#d4c5a9] bg-white text-xs"></div>
+     </div>
+     <button type="submit" class="w-full py-1.5 rounded font-medium text-xs text-white" style="background: rgb(92, 74, 30);">Adicionar</button>
+    </form>
+    <div id="tx-list" class="space-y-1.5"></div>
+    <p id="empty-msg" class="text-center py-6 text-xs italic text-[#7a7060]">Nenhuma transação registrada ainda.</p>
+   </section>
+
+   <section id="section-extrato" class="hidden">
+    <h2 class="font-semibold mb-2 text-[#3d3225] text-lg">Extrato do Mês</h2>
+    <div id="extrato-content" class="space-y-1.5"></div>
+   </section>
+
+   <section id="section-limites" class="hidden">
+    <h2 class="font-semibold mb-2 text-[#3d3225] text-lg">Limites por Categoria</h2>
+    <div id="limites-form" class="space-y-2"></div>
+   </section>
+   <div id="alerts" class="fixed bottom-3 right-3 left-3 max-w-md mx-auto space-y-1.5 z-50"></div>
+  </main>
+
+  <script>
+const CATEGORIES = ['comida','contas','lazer','shopping','jogos','hobbies','salario','outros'];
+const CAT_LABELS = {comida:'Comida',contas:'Contas',lazer:'Lazer',shopping:'Shopping',jogos:'Jogos',hobbies:'Hobbies',salario:'Salário',outros:'Outros'};
+const now = new Date();
+const currentMonth = now.toISOString().slice(0,7);
+
+let allData = [];
+let limits = JSON.parse(localStorage.getItem('fin_limits')||'{}');
+
+document.getElementById('current-month').textContent = now.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+
+function switchTab(tab) {
+    ['transacoes','extrato','limites'].forEach(t => {
+        document.getElementById('section-'+t).classList.toggle('hidden', t!==tab);
+        document.getElementById('tab-'+t).className = t===tab ? 'tab-active pb-1 px-1 text-xs font-medium' : 'tab-inactive pb-1 px-1 text-xs font-medium';
+    });
+    if(tab==='extrato') renderExtrato();
+    if(tab==='limites') renderLimites();
+}
+
+// Inicialização do dataSdk (se existir)
+const handler = { onDataChanged(data) { allData = data; renderAll(); } };
+(async()=>{
+    if (window.dataSdk) {
+        try {
+            await window.dataSdk.init(handler);
+        } catch (err) {
+            showAlert('Erro ao inicializar dataSdk. Usando armazenamento local.', 'error');
+        }
+    }
+})();
+
+// Função para mostrar alertas
+function showAlert(message, type = 'info') {
+    const alertsDiv = document.getElementById('alerts');
+    const alertEl = document.createElement('div');
+    alertEl.className =
+        'p-2 rounded text-xs shadow ' +
+        (type === 'error'
+            ? 'bg-red-100 text-red-800 border border-red-300'
+            : type === 'warning'
+            ? 'bg-yellow-100 text-yellow-800 border border-yellow-300'
+            : 'bg-green-100 text-green-800 border border-green-300');
+    alertEl.textContent = message;
+    alertsDiv.appendChild(alertEl);
+    setTimeout(() => alertEl.remove(), 3500);
+}
+
+// Verifica limites por categoria
+function checkCategoryLimit(category, amount) {
+    const lim = limits[category];
+    if (!lim || lim <= 0) return null; // sem limite definido
+
+    const monthData = allData.filter(d => d.month === currentMonth && d.category === category && d.type === 'saida');
+    const total = monthData.reduce((s, d) => s + (d.amount || 0), 0) + amount;
+
+    if (total > lim) {
+        return {
+            limit: lim,
+            total,
+            exceededBy: total - lim
+        };
+    }
+    return null;
+}
+
+// Adicionar transação com fallback e verificação de limites
+document.getElementById('add-form').addEventListener('submit', async(e)=>{
+    e.preventDefault();
+
+    const amountInput = document.getElementById('tx-amount').value;
+    const amount = parseFloat(amountInput);
+    const description = document.getElementById('tx-desc').value || '';
+    const type = document.getElementById('tx-type').value;
+    const category = document.getElementById('tx-category').value;
+
+    if (!amount || amount <= 0) {
+        showAlert('Informe um valor válido maior que 0.', 'error');
+        return;
+    }
+
+    const record = {
+        id: crypto.randomUUID(),
+        type,
+        category,
+        amount,
+        description,
+        date: new Date().toISOString(),
+        month: currentMonth
+    };
+
+    // Verifica limites apenas para saídas
+    if (type === 'saida') {
+        const limitInfo = checkCategoryLimit(category, amount);
+        if (limitInfo) {
+            showAlert(
+                `Limite de ${CAT_LABELS[category]} ultrapassado! ` +
+                `Limite: ${fmt(limitInfo.limit)} | Total: ${fmt(limitInfo.total)} | Excedido por: ${fmt(limitInfo.exceededBy)}`,
+                'warning'
+            );
+        }
+    }
+
+    let success = false;
+
+    if (window.dataSdk) {
+        try {
+            await window.dataSdk.create(record);
+            success = true;
+        } catch (err) {
+            showAlert('Erro ao salvar no dataSdk. Usando armazenamento local.', 'error');
+        }
+    }
+
+    // Fallback: salvar em localStorage
+    if (!success) {
+        try {
+            const stored = JSON.parse(localStorage.getItem('fin_transactions') || '[]');
+            stored.push(record);
+            localStorage.setItem('fin_transactions', JSON.stringify(stored));
+            allData = stored;
+            renderAll();
+            success = true;
+        } catch (err) {
+            showAlert('Erro ao salvar localmente.', 'error');
+            return;
+        }
+    }
+
+    if (success) {
+        showAlert('Transação adicionada com sucesso!');
+        document.getElementById('add-form').reset();
+    }
+});
+
+async function deleteTransaction(id) {
+    if(!confirm('Deseja excluir esta transação?')) return;
+
+    if (window.dataSdk) {
+        try {
+            await window.dataSdk.delete(id);
+            return;
+        } catch (err) {
+            showAlert('Erro ao deletar no dataSdk.', 'error');
+        }
+    }
+
+    // Fallback: deletar do localStorage
+    try {
+        const stored = JSON.parse(localStorage.getItem('fin_transactions') || '[]');
+        const filtered = stored.filter(r => r.id !== id);
+        localStorage.setItem('fin_transactions', JSON.stringify(filtered));
+        allData = filtered;
+        renderAll();
+    } catch (err) {
+        showAlert('Erro ao deletar localmente.', 'error');
+    }
+}
+
+// Carregar dados do localStorage se dataSdk não trouxera nada
+(async () => {
+    if (!window.dataSdk || allData.length === 0) {
+        try {
+            const stored = JSON.parse(localStorage.getItem('fin_transactions') || '[]');
+            allData = stored;
+            renderAll();
+        } catch (err) {
+            console.error('Erro ao ler transações locais', err);
+        }
+    }
+})();
+
+function renderAll() {
+    const monthData = allData.filter(d=>d.month===currentMonth);
+    const entradas = monthData.filter(d=>d.type==='entrada').reduce((s,d)=>s+(d.amount||0),0);
+    const saidas = monthData.filter(d=>d.type==='saida').reduce((s,d)=>s+(d.amount||0),0);
+    document.getElementById('total-entrada').textContent = fmt(entradas);
+    document.getElementById('total-saida').textContent = fmt(saidas);
+    document.getElementById('total-saldo').textContent = fmt(entradas - saidas);
+
+    const list = document.getElementById('tx-list');
+    const empty = document.getElementById('empty-msg');
+    if(monthData.length===0){ list.innerHTML=''; empty.classList.remove('hidden'); return; }
+    empty.classList.add('hidden');
+    list.innerHTML = [...monthData].sort((a,b)=>new Date(b.date)-new Date(a.date)).map(tx=>`
+        <div class="flex items-center justify-between p-2 rounded border border-[#e8dcc8] bg-white">
+            <div>
+                <p class="text-xs font-medium text-[#3d3225]">${tx.description||CAT_LABELS[tx.category]}</p>
+                <p class="text-[10px] text-[#7a7060]">${new Date(tx.date).toLocaleDateString('pt-BR')}</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-xs font-bold ${tx.type==='entrada'?'text-[#4a7c59]':'text-[#a04030]'}">${tx.type==='entrada'?'+':'-'}${fmt(tx.amount)}</span>
+                <button onclick="deleteTransaction('${tx.id}')" class="text-red-400 hover:text-red-600"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+            </div>
+        </div>
+    `).join('');
+    lucide.createIcons();
+}
+
+function renderExtrato() {
+    const byCat = {};
+    allData.filter(d=>d.month===currentMonth).forEach(tx=>{
+        if(!byCat[tx.category]) byCat[tx.category]={entrada:0,saida:0};
+        byCat[tx.category][tx.type] += tx.amount||0;
+    });
+    document.getElementById('extrato-content').innerHTML = Object.entries(byCat).map(([cat,v])=>`
+        <div class="flex justify-between p-2 bg-white rounded border border-[#e8dcc8]">
+            <span class="text-xs font-medium">${CAT_LABELS[cat]}</span>
+            <span class="text-xs font-bold">${fmt(v.entrada - v.saida)}</span>
+        </div>
+    `).join('');
+}
+
+function renderLimites() {
+    document.getElementById('limites-form').innerHTML = CATEGORIES.filter(c=>c!=='salario').map(cat=>{
+        const lim = limits[cat]||'';
+        return `<div class="p-2 bg-white rounded border border-[#e8dcc8]">
+            <div class="flex justify-between items-center mb-1">
+                <span class="text-xs">${CAT_LABELS[cat]}</span>
+                <input type="number" value="${lim}" onchange="limits['${cat}']=parseFloat(this.value);localStorage.setItem('fin_limits',JSON.stringify(limits));renderLimites()" class="w-24 text-right p-1 border border-[#d4c5a9] rounded text-xs">
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function fmt(v) { return v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
+  </script>
+</body></html>
